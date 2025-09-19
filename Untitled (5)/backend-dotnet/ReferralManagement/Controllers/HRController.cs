@@ -1,10 +1,12 @@
-
-    using ReferralManagement.Models;
-    using Microsoft.AspNetCore.Mvc;
-    using ReferralManagement.Data;
-    using Microsoft.EntityFrameworkCore;
-    using System.Net.Mail;
-    using System.Net;
+using ReferralManagement.Models;
+using Microsoft.AspNetCore.Mvc;
+using ReferralManagement.Data;
+using Microsoft.EntityFrameworkCore;
+using System.Net.Mail;
+using System.Net;
+using System.IO;
+using Microsoft.AspNetCore.StaticFiles;
+using System.Linq;
 
 namespace ReferralManagement.Controllers
 {
@@ -119,7 +121,69 @@ namespace ReferralManagement.Controllers
         public async Task<IActionResult> GetReceivedReferrals()
         {
             var referrals = await _context.Referrals.Include(r => r.Job).Include(r => r.Employee).ToListAsync();
-            return Ok(referrals);
+            var baseUrl = Request != null ? $"{Request.Scheme}://{Request.Host}" : "";
+            var mapped = referrals.Select(r =>
+            {
+                // Detect resume presence using ResumeBlob or ResumePdf or resume pdf filename
+                bool hasResume = false;
+                string fileName = null;
+                string downloadUrl = null;
+
+                // ResumeBlob: byte[]
+                var blobProp = r.GetType().GetProperty("ResumeBlob");
+                if (blobProp != null)
+                {
+                    var blob = blobProp.GetValue(r) as byte[];
+                    if (blob != null && blob.Length > 0)
+                        hasResume = true;
+                }
+                // ResumePdf: filename or path
+                var pdfProp = r.GetType().GetProperty("ResumePdf");
+                if (pdfProp != null)
+                {
+                    var pdf = pdfProp.GetValue(r) as string;
+                    if (!string.IsNullOrEmpty(pdf))
+                    {
+                        hasResume = true;
+                        fileName = Path.GetFileName(pdf);
+                    }
+                }
+                // Check for field named "resume pdf" (database column)
+                var resumePdfProp = r.GetType().GetProperty("resume_pdf") ?? r.GetType().GetProperty("Resume_pdf") ?? r.GetType().GetProperty("ResumePDF");
+                if (resumePdfProp != null)
+                {
+                    var resumePdf = resumePdfProp.GetValue(r) as string;
+                    if (!string.IsNullOrEmpty(resumePdf))
+                    {
+                        hasResume = true;
+                        fileName = Path.GetFileName(resumePdf);
+                    }
+                }
+                // Prefer explicit file name if present
+                if (string.IsNullOrEmpty(fileName))
+                {
+                    fileName = r.GetType().GetProperty("ResumeFileName")?.GetValue(r) as string;
+                }
+                // Always provide download URL if resume exists
+                if (hasResume)
+                    downloadUrl = $"{baseUrl}/api/hr/referrals/{r.Id}/download";
+
+                return new
+                {
+                    r.Id,
+                    r.CandidateName,
+                    r.CandidateEmail,
+                    r.CurrentCompany,
+                    r.Status,
+                    r.InterviewDateTime,
+                    Job = r.Job,
+                    Employee = r.Employee,
+                    HasResume = hasResume,
+                    ResumeFileName = fileName,
+                    DownloadResumeUrl = downloadUrl
+                };
+            });
+            return Ok(mapped);
         }
 
         // POST: api/hr/update-referral-status
@@ -287,6 +351,59 @@ namespace ReferralManagement.Controllers
             user.FirstLogin = false;
             await _context.SaveChangesAsync();
             return Ok(new { success = true });
+        }
+
+        // GET: api/hr/download-resume/{id}
+        [HttpGet("download-resume/{id}")]
+        public async Task<IActionResult> DownloadResume(int id)
+        {
+            var referral = await _context.Referrals.FirstOrDefaultAsync(r => r.Id == id);
+            if (referral == null)
+                return NotFound(new { error = "Referral not found" });
+
+            // Try ResumeBlob first
+            var blobProp = referral.GetType().GetProperty("ResumeBlob");
+            if (blobProp != null)
+            {
+                var blob = blobProp.GetValue(referral) as byte[];
+                if (blob != null && blob.Length > 0)
+                {
+                    var fileName = referral.GetType().GetProperty("ResumePdf")?.GetValue(referral) as string
+                        ?? referral.GetType().GetProperty("ResumeFileName")?.GetValue(referral) as string
+                        ?? $"resume_{id}.pdf";
+                    fileName = Path.GetFileName(fileName);
+                    return File(blob, "application/pdf", fileName);
+                }
+            }
+            // Try ResumePdf as file path
+            var pdfProp = referral.GetType().GetProperty("ResumePdf");
+            if (pdfProp != null)
+            {
+                var pdf = pdfProp.GetValue(referral) as string;
+                if (!string.IsNullOrEmpty(pdf))
+                {
+                    var physicalPath = Path.IsPathRooted(pdf)
+                        ? pdf
+                        : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, pdf.TrimStart(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+                    if (System.IO.File.Exists(physicalPath))
+                    {
+                        var provider = new FileExtensionContentTypeProvider();
+                        if (!provider.TryGetContentType(physicalPath, out var contentType))
+                            contentType = "application/pdf";
+                        var fileName = Path.GetFileName(pdf);
+                        var bytes = await System.IO.File.ReadAllBytesAsync(physicalPath);
+                        return File(bytes, contentType, fileName);
+                    }
+                }
+            }
+            return NotFound(new { error = "Resume not found for this referral" });
+        }
+
+        // GET: api/hr/referrals/{id}/download
+        [HttpGet("referrals/{id}/download")]
+        public async Task<IActionResult> DownloadReferralResume(int id)
+        {
+            return await DownloadResume(id);
         }
 
         private async Task SendEmailAsync(string to, string subject, string body)

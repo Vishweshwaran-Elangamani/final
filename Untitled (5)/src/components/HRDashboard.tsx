@@ -85,9 +85,16 @@ export function HRDashboard({ user, onLogout, onUserUpdate, jobs, setJobs, refer
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    fetchAll();
-    // eslint-disable-next-line
-  }, []);
+    // Only fetch if user is present and authenticated
+    if (user && user.id) {
+      fetchAll();
+    }
+  }, [user]);
+
+  // Prevent rendering dashboard if user is not authenticated
+  if (!user || !user.id) {
+    return null;
+  }
 
   const fetchAll = async () => {
     try {
@@ -520,6 +527,19 @@ export function HRDashboard({ user, onLogout, onUserUpdate, jobs, setJobs, refer
                     {filteredReferrals.map((referral: any) => {
                       const employee = users.find((e: any) => e.id === referral.employeeId);
                       const job = jobs.find((j: any) => j.id === referral.jobId);
+
+                      // --- Fix: Detect resume presence using actual DB fields and correct casing ---
+                      const hasResume =
+                        !!referral.resumePdf ||
+                        !!referral.ResumePdf ||
+                        !!referral.resumeBlob ||
+                        !!referral.ResumeBlob;
+
+                      // Prefer backend DownloadResumeUrl, else fallback to download endpoint
+                      const downloadUrl =
+                        referral.DownloadResumeUrl ||
+                        `/api/hr/download-resume/${referral.id}`;
+
                       return (
                         <div key={referral.id} className="p-4 rounded-lg bg-white/6 flex items-center justify-between">
                           <div>
@@ -536,6 +556,54 @@ export function HRDashboard({ user, onLogout, onUserUpdate, jobs, setJobs, refer
                           <div className="flex items-center gap-3">
                             <Badge className={getStatusColor(referral.status)}>{referral.status || "Pending"}</Badge>
                             <Button size="sm" onClick={() => setSelectedReferral(referral)} disabled={referral.status === "confirmed"}>Manage Status</Button>
+                            {/* --- Always show Download PDF button if resume filename/path/blob exists --- */}
+                            {hasResume ? (
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={async () => {
+                                  try {
+                                    // Use fetch to download and trigger browser download without navigation
+                                    const res = await fetch(downloadUrl, {
+                                      credentials: "include"
+                                    });
+                                    if (!res.ok) {
+                                      toast.error("Failed to download resume");
+                                      return;
+                                    }
+                                    // Always treat the blob as PDF
+                                    let filename = "resume.pdf";
+                                    const disposition = res.headers.get("content-disposition");
+                                    if (disposition && disposition.includes("filename=")) {
+                                      filename = disposition.split("filename=")[1].split(";")[0].replace(/(^"|"$)/g, "");
+                                    } else if (referral.resumePdf || referral.ResumePdf) {
+                                      filename = referral.resumePdf || referral.ResumePdf;
+                                    }
+                                    filename = filename.split(/[\\/]/).pop() || "resume.pdf";
+                                    const blob = await res.blob();
+                                    // Ensure the blob is a PDF by setting the MIME type
+                                    const pdfBlob = new Blob([blob], { type: "application/pdf" });
+                                    const url = window.URL.createObjectURL(pdfBlob);
+                                    const a = document.createElement("a");
+                                    a.href = url;
+                                    a.download = filename;
+                                    a.target = "_blank";
+                                    document.body.appendChild(a);
+                                    a.click();
+                                    setTimeout(() => {
+                                      window.URL.revokeObjectURL(url);
+                                      a.remove();
+                                    }, 100);
+                                  } catch (err) {
+                                    toast.error("Download failed");
+                                  }
+                                }}
+                              >
+                                Download PDF
+                              </Button>
+                            ) : (
+                              <span style={{ marginLeft: 8, color: "#888", fontSize: 13 }}>No resume</span>
+                            )}
                           </div>
                         </div>
                       );
@@ -781,3 +849,4 @@ export function HRDashboard({ user, onLogout, onUserUpdate, jobs, setJobs, refer
     </SidebarProvider>
   );
 }
+

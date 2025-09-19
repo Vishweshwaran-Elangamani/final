@@ -12,8 +12,8 @@ using ReferralManagement.Data;
 namespace ReferralManagement.Migrations
 {
     [DbContext(typeof(ReferralDbContext))]
-    [Migration("20250918070025_InitialCreate")]
-    partial class InitialCreate
+    [Migration("20250919061617_first_migrate")]
+    partial class first_migrate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)

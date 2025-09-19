@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Users\\name\\Downloads\\My Project\\visprojects\\Untitled (5)\\backend-dotnet\\ReferralManagement\\ReferralManagement.csproj": {}
+    "C:\\Users\\name\\Downloads\\ProjectNew\\VishweshwaranElangamani\\Untitled (5)\\backend-dotnet\\ReferralManagement\\ReferralManagement.csproj": {}
   },
   "projects": {
-    "C:\\Users\\name\\Downloads\\My Project\\visprojects\\Untitled (5)\\backend-dotnet\\ReferralManagement\\ReferralManagement.csproj": {
+    "C:\\Users\\name\\Downloads\\ProjectNew\\VishweshwaranElangamani\\Untitled (5)\\backend-dotnet\\ReferralManagement\\ReferralManagement.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Users\\name\\Downloads\\My Project\\visprojects\\Untitled (5)\\backend-dotnet\\ReferralManagement\\ReferralManagement.csproj",
+        "projectUniqueName": "C:\\Users\\name\\Downloads\\ProjectNew\\VishweshwaranElangamani\\Untitled (5)\\backend-dotnet\\ReferralManagement\\ReferralManagement.csproj",
         "projectName": "ReferralManagement",
-        "projectPath": "C:\\Users\\name\\Downloads\\My Project\\visprojects\\Untitled (5)\\backend-dotnet\\ReferralManagement\\ReferralManagement.csproj",
+        "projectPath": "C:\\Users\\name\\Downloads\\ProjectNew\\VishweshwaranElangamani\\Untitled (5)\\backend-dotnet\\ReferralManagement\\ReferralManagement.csproj",
         "packagesPath": "C:\\Users\\name\\.nuget\\packages\\",
-        "outputPath": "C:\\Users\\name\\Downloads\\My Project\\visprojects\\Untitled (5)\\backend-dotnet\\ReferralManagement\\obj\\",
+        "outputPath": "C:\\Users\\name\\Downloads\\ProjectNew\\VishweshwaranElangamani\\Untitled (5)\\backend-dotnet\\ReferralManagement\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\name\\AppData\\Roaming\\NuGet\\NuGet.Config"
